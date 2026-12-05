@@ -255,6 +255,7 @@ class RAGPipeline:
             ans.text = "I couldn't generate an answer. The most relevant passages are shown below."
             return ans
         ans.llm_ms, ans.model = int((time.time() - t1) * 1000), self.llm.label
+        raw = re.sub(r"[【\[［]\s*(\d+)[^】\]］]*[】\]］]", r"[\1]", raw)   # some models write 【2】 or [2†source]
 
         # Gate 2: the model itself says the context is not enough.
         if REFUSAL_MARKER in raw:
