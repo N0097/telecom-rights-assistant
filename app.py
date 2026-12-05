@@ -309,6 +309,13 @@ def show_eval_jobs():
         d.markdown(f"<div class='kpi'><b>{s['false_refusals']}</b><span>wrongly declined</span></div>", unsafe_allow_html=True)
         df = pd.DataFrame(rows)[["id", "category", "question", "status", "correct", "grounded", "top_score", "reason", "warnings", "answer"]]
         st.dataframe(df, hide_index=True)
+        bad = [r for r in rows if r["status"] == "error" or r["correct"] is False or r["grounded"] is False
+               or (r["category"] == "out_of_scope" and r["status"] != "declined")]
+        with st.expander(f"Error analysis: {len(bad)} rows that failed a check"):
+            for r in bad:
+                st.markdown(f"**{r['id']}** ({r['category']}) {r['question']}  \n"
+                            f"status: `{r['status']}` · correct: `{r['correct']}` · grounded: `{r['grounded']}` · top score {r['top_score']}  \n"
+                            f"{(r['reason'] or '') + ' ' + (r['warnings'] or '')}  \n> {r['answer'][:400]}")
         if job["done"]:
             st.download_button(f"Download {cfg_name} results (CSV)", df.to_csv(index=False), f"full_{cfg_name}_results.csv", key=f"dl-{cfg_name}")
             st.code(json.dumps({**s, "seconds": job.get("secs")}, indent=2), language="json")
