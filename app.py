@@ -165,26 +165,28 @@ def render_answer(a):
 
 # ----------------------------------------------------------------------------- page: chat
 def chat_page():
-    if not st.session_state.messages:      # empty state
-        topic = st.session_state.get("topic")
-        title = topic or "What’s your mobile problem?"
-        st.markdown(f"<div class='hero'><h1>{html.escape(title)}</h1><p>Ask anything in your own words, in any language (English, हिंदी, Hinglish, தமிழ், বাংলা…). "
-                    "I answer only from official TRAI and Department of Telecommunications documents and show you exactly where each answer comes from.</p></div>",
-                    unsafe_allow_html=True)
-        if not topic:
-            st.markdown("<div class='trust'><span>Answers cite official sources</span><span>Says so when it doesn’t know</span>"
-                        "<span>Replies in your language</span><span>Newer rules beat outdated FAQs</span></div>", unsafe_allow_html=True)
-        items = [(topic, TOPICS[topic])] if topic else list(TOPICS.items())
-        cols = st.columns(2 if topic else 4)
-        for i, (name, qs) in enumerate(items):
-            with cols[i % len(cols)].container(border=True):
-                st.markdown(f"**{name}**")
-                for q in (qs if topic else qs[:2]):
-                    if st.button(q, key=f"ex-{name}-{q}"):
-                        st.session_state.pending = q
-                        st.rerun()
-        if pipe.llm is None:
-            st.info("No AI key is configured, so I'll show the matching official passages instead of a written answer.")
+    welcome = st.empty()                  # empty state; cleared as soon as a question arrives
+    if not st.session_state.messages:
+        with welcome.container():
+            topic = st.session_state.get("topic")
+            title = topic or "What’s your mobile problem?"
+            st.markdown(f"<div class='hero'><h1>{html.escape(title)}</h1><p>Ask anything in your own words, in any language (English, हिंदी, Hinglish, தமிழ், বাংলা…). "
+                        "I answer only from official TRAI and Department of Telecommunications documents and show you exactly where each answer comes from.</p></div>",
+                        unsafe_allow_html=True)
+            if not topic:
+                st.markdown("<div class='trust'><span>Answers cite official sources</span><span>Says so when it doesn’t know</span>"
+                            "<span>Replies in your language</span><span>Newer rules beat outdated FAQs</span></div>", unsafe_allow_html=True)
+            items = [(topic, TOPICS[topic])] if topic else list(TOPICS.items())
+            cols = st.columns(2 if topic else 4)
+            for i, (name, qs) in enumerate(items):
+                with cols[i % len(cols)].container(border=True):
+                    st.markdown(f"**{name}**")
+                    for q in (qs if topic else qs[:2]):
+                        if st.button(q, key=f"ex-{name}-{q}"):
+                            st.session_state.pending = q
+                            st.rerun()
+            if pipe.llm is None:
+                st.info("No AI key is configured, so I'll show the matching official passages instead of a written answer.")
 
     for m in st.session_state.messages:
         with st.chat_message(m["role"], avatar="🧑" if m["role"] == "user" else "📶"):
@@ -197,6 +199,7 @@ def chat_page():
     if not prompt and st.session_state.get("pending"):
         prompt = st.session_state.pop("pending")
     if prompt is not None:
+        welcome.empty()
         st.session_state.topic = None
         st.session_state.messages.append({"role": "user", "content": prompt})
         with st.chat_message("user", avatar="🧑"):
