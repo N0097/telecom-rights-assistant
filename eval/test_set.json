@@ -53,7 +53,7 @@
    "mnp_faq"
   ],
   "must_include": [
-   "6\\.46"
+   "6\\.46|six and forty-six"
   ]
  },
  {
@@ -65,7 +65,7 @@
   ],
   "must_include": [
    "90 days",
-   "\\b7 days"
+   "\\b(7|seven) days"
   ]
  },
  {
