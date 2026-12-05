@@ -96,12 +96,12 @@ def suggestions(question, k=3):
 
 # ----------------------------------------------------------------------------- pipeline (loading + error state)
 @st.cache_resource(show_spinner="Loading the knowledge base and embedding model (first start takes about a minute)...")
-def get_pipeline():
+def get_pipeline(kb_version="kb34"):
     return RAGPipeline.load_or_build()
 
 
 try:
-    pipe = get_pipeline()
+    pipe = get_pipeline("kb34")
 except Exception as e:
     st.error("The knowledge base could not be loaded, so the assistant can't answer right now.")
     st.code(f"{type(e).__name__}: {e}")
