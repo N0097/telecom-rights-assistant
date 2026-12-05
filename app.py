@@ -73,7 +73,7 @@ def small_talk(text):
         filler = r"(\s+(there|bot|bro|buddy|sir|ji|everyone|all|a lot|so much|very much|again|man|dude|bhai|yaar|claude))*"
         hit = re.fullmatch(pattern + filler, t)
         if hit:
-            topics = ", ".join(k.lower() for k in TOPICS)
+            topics = ", ".join(TOPICS)
             if kind == "thanks":
                 return "You're welcome! Ask me anything else about your mobile connection, in any language."
             if kind == "bye":
