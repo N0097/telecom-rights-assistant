@@ -40,8 +40,8 @@ QUERY_GATE = os.getenv("QUERY_GATE", "1") == "1"        # LLM topic check + Engl
 MAX_QUESTION_CHARS = 500
 
 DECLINE_MESSAGE = (
-    "I can't answer that from my sources. I only cover Indian telecom consumer "
-    "rules from TRAI and DoT documents: number portability, spam/DND, complaints "
-    "and appeals, service quality, recharge vouchers, SIM limits, lost phones and "
-    "prepaid/postpaid rules. Try rephrasing, or ask about one of those topics."
+    "I can't answer that from my sources, and I don't guess. I cover mobile and internet "
+    "services in India from TRAI and DoT documents: switching operator, spam and fraud calls, "
+    "complaints, network quality, plans and recharges, roaming, SIM cards and eSIM, lost phones, "
+    "5G, VoLTE and Wi-Fi calling, and the telecom law. Try one of the questions below, or rephrase."
 )
