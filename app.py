@@ -18,29 +18,53 @@ st.set_page_config(page_title="Telecom Rights Assistant", page_icon="📶", layo
 # ----------------------------------------------------------------------------- look
 st.markdown("""
 <style>
-:root{--blue:#1d4ed8;--soft:#e8efff;--green:#0b7a4b;--gsoft:#e5f6ee;--red:#c42b1c;--rsoft:#fdeceb;--mute:#5b6b80;--line:#e1e7ef}
-.block-container{padding-top:1.6rem;max-width:1100px}
-h1,h2,h3{letter-spacing:-.01em}
-.hero h1{font-size:2.5rem;line-height:1.1;margin:0 0 .4rem}
-.hero p{color:var(--mute);font-size:1.05rem;max-width:62ch;margin:0}
-.trust{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;color:var(--mute);font-size:.9rem;margin:.6rem 0 1rem}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+:root{--blue:#2563eb;--blue2:#4f46e5;--soft:#eef3ff;--green:#0b7a4b;--gsoft:#e3f6ec;--red:#c42b1c;--rsoft:#fdeceb;--mute:#5b6b80;--line:#e3e9f3;--ink:#0f172a}
+html,body,[class*="css"],.stApp{font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif}
+.stApp{background:radial-gradient(1200px 420px at 50% -120px,#e4ecff 0,#f6f9ff 45%,#ffffff 100%)}
+header[data-testid="stHeader"]{background:transparent}
+.block-container{padding-top:2rem;max-width:1120px}
+h1,h2,h3{letter-spacing:-.02em;color:var(--ink)}
+/* hero */
+.hero{padding:.4rem 0 .2rem}
+.hero .badge{display:inline-flex;align-items:center;gap:.4rem;font-size:.78rem;font-weight:600;color:var(--blue);background:#fff;border:1px solid #d6e1fb;border-radius:999px;padding:.25rem .8rem;box-shadow:0 1px 2px rgba(37,99,235,.08);margin-bottom:.9rem}
+.hero h1{font-size:2.9rem;font-weight:800;line-height:1.08;margin:0 0 .7rem;background:linear-gradient(100deg,#0f172a 0,#1d4ed8 55%,#4f46e5 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--mute);font-size:1.06rem;line-height:1.55;max-width:64ch;margin:0}
+.trust{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0 1.4rem}
+.trust span{font-size:.84rem;color:#27415f;background:#fff;border:1px solid var(--line);border-radius:999px;padding:.3rem .85rem;box-shadow:0 1px 2px rgba(15,23,42,.04)}
 .trust span::before{content:"✓ ";color:var(--green);font-weight:700}
-.tag{display:inline-block;font-size:.78rem;font-weight:600;border-radius:999px;padding:.15rem .65rem;margin-bottom:.4rem}
+/* topic cards */
+[data-testid="stVerticalBlockBorderWrapper"]{border-radius:18px!important;border:1px solid var(--line)!important;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px -12px rgba(37,99,235,.18);transition:transform .15s ease,box-shadow .15s ease}
+[data-testid="stVerticalBlockBorderWrapper"]:hover{transform:translateY(-2px);box-shadow:0 2px 4px rgba(15,23,42,.05),0 14px 30px -12px rgba(37,99,235,.28)}
+[data-testid="stMain"] .stButton button,.main .stButton button{width:100%;justify-content:flex-start;text-align:left;border:1px solid #e0e8f6;background:#f7f9ff;color:#1e293b;border-radius:12px;font-size:.88rem;font-weight:500;line-height:1.35;padding:.55rem .75rem;transition:all .12s ease}
+[data-testid="stMain"] .stButton button:hover,.main .stButton button:hover{border-color:var(--blue);background:var(--soft);color:var(--blue);transform:translateX(2px)}
+/* chat */
+[data-testid="stChatMessage"]{border:1px solid var(--line);border-radius:18px;background:#fff;padding:1rem 1.15rem;margin-bottom:.8rem;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]){background:linear-gradient(135deg,#eaf1ff,#f3f0ff);border-color:#d9e3fb}
+[data-testid="stChatMessage"] p{line-height:1.62}
+[data-testid="stChatInput"]{border-radius:18px;box-shadow:0 10px 30px -12px rgba(37,99,235,.35);border:1px solid #cfdcf7}
+[data-testid="stBottom"]>div{background:transparent}
+[data-testid="stExpander"]{border-radius:14px;border:1px solid var(--line);background:#fbfcff}
+/* tags */
+.tag{display:inline-block;font-size:.76rem;font-weight:700;border-radius:999px;padding:.2rem .7rem;margin-bottom:.5rem;letter-spacing:.01em}
 .tag.ok{background:var(--gsoft);color:var(--green)}
 .tag.no{background:var(--rsoft);color:var(--red)}
 .tag.info{background:var(--soft);color:var(--blue)}
 .src-meta{color:var(--mute);font-size:.8rem}
 .bar{height:6px;border-radius:4px;background:#eef1f5;overflow:hidden;margin:.2rem 0 .5rem}
-.bar i{display:block;height:100%;background:var(--blue)}
-.kpi{border:1px solid var(--line);border-radius:14px;padding:.8rem 1rem}
-.kpi b{display:block;font-size:1.7rem;line-height:1.1}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--blue2))}
+.kpi{border:1px solid var(--line);border-radius:16px;padding:.9rem 1.1rem;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.kpi b{display:block;font-size:1.8rem;line-height:1.1;color:var(--blue)}
 .kpi span{color:var(--mute);font-size:.85rem}
-.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.6rem}
-.flow div{border:1px solid var(--line);border-radius:12px;padding:.8rem;font-size:.9rem;color:var(--mute)}
-.flow div b{display:block;color:inherit;font-size:1rem;margin-bottom:.2rem}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.7rem}
+.flow div{border:1px solid var(--line);border-radius:14px;padding:.9rem;font-size:.9rem;color:var(--mute);background:#fff}
+.flow div b{display:block;color:var(--ink);font-size:1rem;margin-bottom:.2rem}
 .flow .g{border:2px solid var(--blue)}
-section[data-testid="stSidebar"] .stButton button{justify-content:flex-start;text-align:left;border:0;background:transparent}
-section[data-testid="stSidebar"] .stButton button:hover{background:var(--soft);color:var(--blue)}
+/* sidebar */
+section[data-testid="stSidebar"]{background:linear-gradient(180deg,#f3f7ff 0,#ffffff 60%);border-right:1px solid var(--line)}
+section[data-testid="stSidebar"] .stButton button{justify-content:flex-start;text-align:left;border:0;background:transparent;font-size:.88rem;padding:.35rem .5rem;border-radius:10px}
+section[data-testid="stSidebar"] .stButton button:hover{background:var(--soft);color:var(--blue);transform:none}
+section[data-testid="stSidebar"] h3{font-weight:800}
 </style>""", unsafe_allow_html=True)
 
 TOPICS = {
@@ -53,6 +77,8 @@ TOPICS = {
     "Data, network and outages": ["How do I turn off mobile data on my connection?", "What happens if the network is down in my district for a day?", "Do operators have to publish coverage maps?"],
     "Bills, prepaid and caller tunes": ["Meri SIM kitne din bina recharge ke chalegi?", "A caller tune was activated without my consent. What can I do?", "How long does the operator take to close my connection?"],
     "Fraud, scams and safety": ["I got a call saying my SIM will be blocked. Is it real?", "Where do I report a fraud call or WhatsApp message?", "I lost money to an online scam. What should I do?"],
+    "Wi-Fi, speed and phone fixes": ["Why is my internet slow and what do Mbps and ping mean?", "My phone shows No Service. What should I try?", "How do I share my phone's internet as a hotspot?"],
+    "Numbers, safety and rules": ["What is the emergency number in India?", "Are mobile tower radiation levels safe in India?", "What is the SIM KYC process for a new connection?"],
     "5G, eSIM and calling": ["What is 5G and do I need a new phone for it?", "How do I get an eSIM?", "What is Wi-Fi calling and how do I turn it on?"],
 }
 
@@ -80,7 +106,7 @@ def small_talk(text):
                 return "Bye! Come back any time you have a question about your mobile connection."
             intro = "Hi! 👋 " if kind == "hello" else ""
             return (f"{intro}I'm the Telecom Rights Assistant. I answer questions about mobile and internet services in India "
-                    f"from official TRAI and DoT documents, and I show you the source for every answer.\n\n"
+                    f"from TRAI, DoT and trusted reference documents, and I show you the source for every answer.\n\n"
                     f"I can help with: {topics}.\n\nAsk in any language, for example *“How do I port my number?”*, "
                     f"*“Spam calls kaise band karun?”* or *“What is 5G?”*")
     return None
@@ -96,12 +122,12 @@ def suggestions(question, k=3):
 
 # ----------------------------------------------------------------------------- pipeline (loading + error state)
 @st.cache_resource(show_spinner="Loading the knowledge base and embedding model (first start takes about a minute)...")
-def get_pipeline(kb_version="kb34"):
+def get_pipeline(kb_version="kb52"):
     return RAGPipeline.load_or_build()
 
 
 try:
-    pipe = get_pipeline("kb34")
+    pipe = get_pipeline("kb52")
 except Exception as e:
     st.error("The knowledge base could not be loaded, so the assistant can't answer right now.")
     st.code(f"{type(e).__name__}: {e}")
@@ -141,7 +167,7 @@ with st.sidebar:
             st.session_state.show_scores = st.toggle("Show relevance scores", value=True)
             st.caption(f"Decline threshold: best cosine < {pipe.min_score:.2f}")
     st.divider()
-    st.caption(f"{pipe.meta['n_docs']} official documents · {pipe.meta['n_chunks']} chunks · as of 5 Dec 2026")
+    st.caption(f"{pipe.meta['n_docs']} documents · {pipe.meta['n_chunks']} chunks · as of 5 Dec 2026")
     st.caption("Generator: " + (pipe.llm.label if pipe.llm else "not configured (sources-only mode)"))
     if pipe.meta["embedder_kind"] == "tfidf":
         st.warning("Semantic embeddings failed to load; keyword search only.")
@@ -190,7 +216,7 @@ def render_answer(a, key="new"):
         st.markdown(a.text)
         source_cards(a.sources, show)
         return
-    st.markdown("<span class='tag ok'>✓ Answered from official sources</span>", unsafe_allow_html=True)
+    st.markdown("<span class='tag ok'>✓ Answered from sources</span>", unsafe_allow_html=True)
     st.markdown(a.text)
     for w in a.warnings:
         st.warning(w)
@@ -218,14 +244,14 @@ def chat_page():
         with welcome.container():
             topic = st.session_state.get("topic")
             title = topic or "What’s your mobile problem?"
-            st.markdown(f"<div class='hero'><h1>{html.escape(title)}</h1><p>Ask anything in your own words, in any language (English, हिंदी, Hinglish, தமிழ், বাংলা…). "
-                        "I answer only from official TRAI and Department of Telecommunications documents and show you exactly where each answer comes from.</p></div>",
+            st.markdown(f"<div class='hero'><div class='badge'>📶 Official TRAI &amp; DoT sources · {pipe.meta['n_docs']} documents</div><h1>{html.escape(title)}</h1><p>Ask anything in your own words, in any language (English, हिंदी, Hinglish, தமிழ், বাংলা…). "
+                        "I answer only from TRAI, Department of Telecommunications and trusted reference documents (52 sources) and show you exactly where each answer comes from.</p></div>",
                         unsafe_allow_html=True)
             if not topic:
-                st.markdown("<div class='trust'><span>Answers cite official sources</span><span>Says so when it doesn’t know</span>"
+                st.markdown("<div class='trust'><span>Every answer cites its source</span><span>Says so when it doesn’t know</span>"
                             "<span>Replies in your language</span><span>Newer rules beat outdated FAQs</span></div>", unsafe_allow_html=True)
             items = [(topic, TOPICS[topic])] if topic else list(TOPICS.items())
-            cols = st.columns(2 if topic else 5)
+            cols = st.columns(2 if topic else 4)
             for i, (name, qs) in enumerate(items):
                 with cols[i % len(cols)].container(border=True):
                     st.markdown(f"**{name}**")
