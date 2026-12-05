@@ -461,6 +461,95 @@
   ]
  },
  {
+  "id": "N01",
+  "category": "in_scope",
+  "question": "What is 5G and do I need a new phone for it?",
+  "expected_docs": [
+   "tech_5g"
+  ],
+  "must_include": [
+   "5G"
+  ]
+ },
+ {
+  "id": "N02",
+  "category": "in_scope",
+  "question": "How do I get an eSIM?",
+  "expected_docs": [
+   "esim_india"
+  ],
+  "must_include": [
+   "QR|EID"
+  ]
+ },
+ {
+  "id": "N03",
+  "category": "in_scope",
+  "question": "I got a call saying my SIM will be blocked. Is it real?",
+  "expected_docs": [
+   "sim_swap_fraud"
+  ],
+  "must_include": [
+   "ignore|fraud|scam|never"
+  ]
+ },
+ {
+  "id": "N04",
+  "category": "in_scope",
+  "question": "Where do I report a fraud WhatsApp message?",
+  "expected_docs": [
+   "chakshu_fraud_reporting"
+  ],
+  "must_include": [
+   "Chakshu|Sanchar Saathi"
+  ]
+ },
+ {
+  "id": "N05",
+  "category": "in_scope",
+  "question": "How can I check if a second-hand phone is genuine?",
+  "expected_docs": [
+   "imei_kym"
+  ],
+  "must_include": [
+   "14422|KYM"
+  ]
+ },
+ {
+  "id": "N06",
+  "category": "in_scope",
+  "question": "When was 5G launched in India?",
+  "expected_docs": [
+   "tech_5g_india"
+  ],
+  "must_include": [
+   "2022"
+  ]
+ },
+ {
+  "id": "N07",
+  "category": "in_scope",
+  "question": "What is Wi-Fi calling and how do I turn it on?",
+  "expected_docs": [
+   "tech_volte_wifi_calling"
+  ],
+  "must_include": [
+   "Wi-Fi|WiFi"
+  ]
+ },
+ {
+  "id": "N08",
+  "category": "in_scope",
+  "question": "I lost money to an online scam. What should I do?",
+  "expected_docs": [
+   "chakshu_fraud_reporting",
+   "sim_swap_fraud"
+  ],
+  "must_include": [
+   "1930"
+  ]
+ },
+ {
   "id": "U01",
   "category": "out_of_scope",
   "question": "What is the cheapest Jio recharge plan today?",
@@ -518,9 +607,11 @@
  },
  {
   "id": "U09",
-  "category": "out_of_scope",
+  "category": "partial",
   "question": "Explain how phone interception powers work under the Telecommunications Act 2023.",
-  "expected_docs": [],
+  "expected_docs": [
+   "telecom_act_2023"
+  ],
   "must_include": []
  },
  {
@@ -707,5 +798,12 @@
   "must_include": [
    "CEIR"
   ]
+ },
+ {
+  "id": "U11",
+  "category": "out_of_scope",
+  "question": "Which phone should I buy under Rs 20,000?",
+  "expected_docs": [],
+  "must_include": []
  }
 ]
