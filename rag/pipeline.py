@@ -189,31 +189,36 @@ class RAGPipeline:
             self._idx_cache = {c["chunk_id"]: i for i, c in enumerate(self.store.chunks)}
         return self._idx_cache
 
-    def understand(self, q):
-        """Gate 0: LLM topic check + up to 3 search rewrites in the documents' own words. Fails open."""
+    def understand(self, q, history=None):
+        """Gate 0: LLM topic check, a self-contained version of the question (using the conversation),
+        and up to 3 search rewrites in the documents' own words. Fails open."""
         if self.llm is None or not self.query_gate:
-            return True, []
+            return True, [], q
+        convo = ""
+        if history:
+            convo = "Conversation so far:\n" + "\n".join(f"{r}: {t[:300]}" for r, t in history[-4:]) + "\n\n"
         try:
-            raw = self.llm.chat(QUERY_UNDERSTANDING, "Question: " + json.dumps(q), max_tokens=200)
+            raw = self.llm.chat(QUERY_UNDERSTANDING, convo + "Latest question: " + json.dumps(q, ensure_ascii=False), max_tokens=300)
             j = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
             qs = j.get("queries") or [j.get("search_query", "")]
             qs = [str(x)[:200] for x in qs if isinstance(x, str) and x.strip()][:3]
-            return j.get("in_scope", True) is not False, qs
+            standalone = str(j.get("standalone") or q)[:config.MAX_QUESTION_CHARS] if history else q
+            return j.get("in_scope", True) is not False, qs, standalone
         except Exception:
-            return True, []
+            return True, [], q
 
     # ---- full question answering ----
-    def ask(self, question: str, top_k=None) -> Answer:
+    def ask(self, question: str, top_k=None, history=None) -> Answer:
         q = (question or "").strip()
         if len(q) < 3:
             return Answer(question=q, status="empty", reason="Please type a question (at least a few words).")
         q = q[: config.MAX_QUESTION_CHARS]
 
-        in_scope, rewrites = self.understand(q)
+        in_scope, rewrites, standalone = self.understand(q, history)
 
         t0 = time.time()
         try:
-            hits = self.retrieve(q, top_k or self.top_k, extra_queries=rewrites)
+            hits = self.retrieve(standalone, top_k or self.top_k, extra_queries=rewrites)
         except Exception as e:
             return Answer(question=q, status="error", reason=f"Retrieval failed: {e}")
         ans = Answer(question=q, status="answered", retrieval_ms=int((time.time() - t0) * 1000))
@@ -244,7 +249,7 @@ class RAGPipeline:
         system = PROMPTS[self.prompt_version].format(context=build_context(hits))
         t1 = time.time()
         try:
-            raw = self.llm.chat(system, q, max_tokens=700)
+            raw = self.llm.chat(system, standalone, max_tokens=700)
         except LLMError as e:
             ans.status, ans.reason = "error", str(e)
             ans.text = "I couldn't generate an answer. The most relevant passages are shown below."
