@@ -1,0 +1,7 @@
+index/
+__pycache__/
+*.pyc
+.env
+.streamlit/secrets.toml
+.venv/
+eval/results/*.csv
