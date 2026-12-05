@@ -66,19 +66,26 @@ class LLMClient:
     # not on the OpenAI-compatible endpoint.
     GEMINI_FALLBACK_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-lite-latest"]
 
+    # ways to switch thinking off (it only slows answers that come from given passages);
+    # models reject the ones they don't support with HTTP 400, so we fall through to the next
+    THINKING_VARIANTS = [{"thinkingBudget": 0}, {"thinkingLevel": "minimal"}, None]
+
     def _gemini_native(self, system, user, max_tokens):
-        """Fast path: thinking switched off (answers come from the passages, not reasoning),
-        and on a rate limit we move straight to the next model instead of waiting."""
+        """On a rate limit we move straight to the next model instead of waiting."""
         models = [self.model] + [m for m in self.GEMINI_FALLBACK_MODELS if m != self.model]
         headers = {"x-goog-api-key": self.api_key, "Content-Type": "application/json"}
-        last = None
+        if not hasattr(self, "_variant"):
+            self._variant = {}
+        seen = {}
         for rnd in range(2):                                    # 2 passes over the model list
             for model in models:
-                use_thinking_cfg = getattr(self, "_thinking_cfg_ok", {}).get(model, True)
-                for attempt in range(2):
+                tries = 0
+                while tries < 4:
+                    tries += 1
+                    v = self._variant.get(model, 0)
                     gen = {"temperature": 0, "maxOutputTokens": max(max_tokens, 1024) * 2}
-                    if use_thinking_cfg:
-                        gen["thinkingConfig"] = {"thinkingBudget": 0}
+                    if self.THINKING_VARIANTS[v]:
+                        gen["thinkingConfig"] = self.THINKING_VARIANTS[v]
                     body = {"systemInstruction": {"parts": [{"text": system}]},
                             "contents": [{"role": "user", "parts": [{"text": user}]}],
                             "generationConfig": gen}
@@ -86,7 +93,7 @@ class LLMClient:
                     try:
                         r = requests.post(url, headers=headers, json=body, timeout=40)
                     except requests.exceptions.RequestException as e:
-                        last = f"Network problem reaching Gemini ({type(e).__name__}). Check the internet connection."
+                        seen[model] = f"network {type(e).__name__}"
                         time.sleep(1.5)
                         continue
                     if r.status_code == 200:
@@ -99,26 +106,25 @@ class LLMClient:
                             raise LLMError("Gemini returned an empty or blocked response. Try rephrasing.")
                         if text:
                             return text
-                        last = "Gemini returned an empty answer."
+                        seen[model] = "empty answer"
                         break
-                    if r.status_code == 400 and use_thinking_cfg and "think" in r.text.lower():
-                        self._thinking_cfg_ok = {**getattr(self, "_thinking_cfg_ok", {}), model: False}
-                        use_thinking_cfg = False                # this model can't switch thinking off: retry without
+                    if r.status_code == 400 and v < len(self.THINKING_VARIANTS) - 1:
+                        self._variant[model] = v + 1            # this model rejects that setting: try the next
                         continue
                     if r.status_code in (401, 403):
                         raise LLMError(f"Gemini rejected the API key (HTTP {r.status_code}). Check GEMINI_API_KEY.")
-                    if r.status_code in (400, 404):
-                        last = f"Model '{model}' unavailable (HTTP {r.status_code}): {r.text[:160]}"
-                        break                                   # try the next model
-                    if r.status_code in (429, 500, 502, 503, 504):
-                        last = f"Gemini is busy or rate-limited (HTTP {r.status_code}). Wait a few seconds and try again."
-                        if r.status_code == 429:
-                            break                               # quota is per model: try the next one now
+                    seen[model] = f"HTTP {r.status_code}"
+                    if r.status_code in (500, 502, 503, 504):
                         time.sleep(1.5)
                         continue
-                    raise LLMError(f"Gemini error (HTTP {r.status_code}): {r.text[:200]}")
-            time.sleep(4)                                       # every model busy: short pause, one more pass
-        raise LLMError(last or "Gemini could not be reached.")
+                    break                                       # 400/404/429: try the next model now
+            if rnd == 0:
+                time.sleep(4)                                   # every model failed: short pause, one more pass
+        busy = any("429" in x for x in seen.values())
+        detail = ", ".join(f"{m}: {x}" for m, x in seen.items())
+        if busy:
+            raise LLMError(f"The free Gemini quota is used up or busy right now ({detail}). Wait a minute and try again.")
+        raise LLMError(f"Gemini could not answer ({detail}).")
 
     def _openai_style(self, system, user, max_tokens):
         url = f"{self.base_url}/chat/completions"
