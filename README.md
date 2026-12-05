@@ -6,7 +6,7 @@ prepaid/postpaid rules), **only** from 25 TRAI and DoT documents (including ~70 
 Every answer shows its sources; questions the data cannot support are declined.
 
 Pipeline: heading-aware chunking (800/150) -> MiniLM-L6 embeddings in FAISS + TF-IDF keyword index ->
-LLM query rewriting -> hybrid retrieval with reciprocal rank fusion -> 3 decline gates -> Gemini answer with [n] citations
+LLM query rewriting (any language -> English) -> dense MiniLM retrieval (hybrid/TF-IDF kept for comparison) -> 3 decline gates -> Gemini answer with [n] citations
 -> citation and figure checks. The app's **Evaluation** page runs the 66-question test set live.
 
 ## Run it on your Mac (10 minutes)
