@@ -30,13 +30,13 @@ No key? The app still runs in retrieval-only mode (shows the matching passages, 
 4. Deploy. First start takes 1-3 minutes (installs packages, downloads the embedding model, builds the index).
 5. Open the `*.streamlit.app` link, ask 3 questions, then submit that link on Coach LMS.
 
-Do this EARLY (before noon). Apps on the free tier go to sleep when idle: open the link ~10 minutes before presenting.
+Live app: https://telecom-rights-assistant.streamlit.app . Free-tier apps sleep when idle: open the link ~10 minutes before presenting.
 
 ## Project layout
 
 | Path | What it does |
 |---|---|
-| `data/docs/*.md` | The dataset: 15 sourced notes from TRAI/DoT (URL + date in each file's header) |
+| `data/docs/*.md` | The dataset: 25 TRAI/DoT documents (14 official FAQ pages + 11 rule summaries), URL + date + source type in each file's header |
 | `data/raw/` | Drop extra PDFs/.txt here (e.g. full TRAI regulations); they are indexed automatically |
 | `rag/ingest.py` | Load docs, split by heading, chunk (800 chars, 150 overlap) |
 | `rag/embeddings.py` | all-MiniLM-L6-v2 embeddings (fastembed/ONNX) |
@@ -45,7 +45,7 @@ Do this EARLY (before noon). Apps on the free tier go to sleep when idle: open t
 | `rag/llm.py` | Gemini / Groq / OpenAI client |
 | `rag/pipeline.py` | retrieve -> decline gate -> generate -> citation + number checks |
 | `app.py` | Streamlit UI |
-| `eval/` | 44-question test set + metrics script |
+| `eval/` | 66-question test set + metrics (also runnable from the app's Evaluation page) |
 
 ## Evaluate (these produce YOUR real numbers for the slides)
 
