@@ -106,6 +106,7 @@ def _numbers(text: str):
 
 # --------------------------------------------------------------------------- pipeline
 RRF_K = 60          # reciprocal-rank-fusion constant (standard value from the RRF paper)
+STRONG_MATCH = 0.58   # dense cosine above which the topic check cannot override the documents
 CANDIDATES = 20     # how many candidates each retriever contributes before fusion
 
 
@@ -226,6 +227,11 @@ class RAGPipeline:
         ans.top_score = max((s for _, s in hits), default=0.0)
         ans.sources = [self._src(i, c, s) for i, (c, s) in enumerate(hits, start=1)]
 
+        # The topic check is a cheap LLM call and can be wrong on plain internet/telecom terms
+        # (it once declined "Mbps vs MB/s"). If the documents match the question very strongly,
+        # trust the documents and let the later gates decide.
+        if not in_scope and ans.top_score >= STRONG_MATCH:
+            in_scope = True
         if not in_scope:
             ans.status, ans.text = "declined", config.DECLINE_MESSAGE
             ans.reason = "The query-understanding step judged this question outside the chatbot's topics."
