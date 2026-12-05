@@ -86,9 +86,17 @@ class Answer:
 NUM = re.compile(r"\d[\d,]*\.?\d*")
 
 
+WORDS = {"ten": "10", "eleven": "11", "twelve": "12", "fifteen": "15", "twenty": "20", "thirty": "30",
+         "forty": "40", "fifty": "50", "sixty": "60", "ninety": "90", "hundred": "100"}
+
+
 def _numbers(text: str):
-    """Numbers with >=2 digits (or decimals), commas stripped. Used for the groundedness check."""
+    """Numbers with >=2 digits (or decimals), commas stripped. Used for the groundedness check.
+    Number words ("ten-digit") count as their digits, so a model writing "10-digit" is not flagged."""
     out = set()
+    for w, d in WORDS.items():
+        if re.search(rf"\b{w}\b", text, re.I):
+            out.add(d)
     for m in NUM.findall(text):
         m = m.replace(",", "").rstrip(".")
         if len(m.replace(".", "")) >= 2 or "." in m:
@@ -258,7 +266,8 @@ class RAGPipeline:
         if not valid and self.prompt_version != "v1":
             ans.warnings.append("The answer did not cite any source passage - treat it with caution.")
         # Check 2: every figure in the answer should appear in the retrieved text.
-        context_numbers = _numbers(" ".join(c["text"] for c, _ in hits))
+        # the passage header (title, section, date) is part of what the model saw, so it counts too
+        context_numbers = _numbers(" ".join(f"{c['title']} {c['section']} {c['date']} {c['text']}" for c, _ in hits))
         answer_numbers = _numbers(re.sub(r"\[\d+\]", "", raw))
         unverified = sorted(answer_numbers - context_numbers)
         if unverified:
