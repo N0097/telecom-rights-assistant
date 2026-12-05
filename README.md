@@ -2,12 +2,12 @@
 
 Answers questions about Indian mobile-user rights (number portability, spam/DND, complaints and appeals,
 service quality and outages, tariffs, recharges, roaming, data, caller tunes, bills, SIM limits, lost phones,
-prepaid/postpaid rules), **only** from 25 TRAI and DoT documents (including ~70 official TRAI FAQ answers).
+prepaid/postpaid rules), **only** from 52 TRAI, DoT and trusted reference documents (including ~70 official TRAI FAQ answers).
 Every answer shows its sources; questions the data cannot support are declined.
 
 Pipeline: heading-aware chunking (800/150) -> MiniLM-L6 embeddings in FAISS + TF-IDF keyword index ->
-LLM query rewriting (any language -> English) -> dense MiniLM retrieval (hybrid/TF-IDF kept for comparison) -> 3 decline gates -> Gemini answer with [n] citations
--> citation and figure checks. The app's **Evaluation** page runs the 66-question test set live.
+LLM query rewriting (any language -> English) -> dense MiniLM retrieval (hybrid/TF-IDF kept for comparison) -> 3 decline gates -> Groq (gpt-oss-120b, Gemini as backup) answer with [n] citations
+-> citation and figure checks. The app's **Evaluation** page runs the 75-question test set live.
 
 ## Run it on your Mac (10 minutes)
 
@@ -36,16 +36,16 @@ Live app: https://telecom-rights-assistant.streamlit.app . Free-tier apps sleep 
 
 | Path | What it does |
 |---|---|
-| `data/docs/*.md` | The dataset: 25 TRAI/DoT documents (14 official FAQ pages + 11 rule summaries), URL + date + source type in each file's header |
+| `data/docs/*.md` | The dataset: 52 documents (14 official FAQ pages, rules and regulations, safety and fraud guides, technology explainers), URL + date + source type in each file's header |
 | `data/raw/` | Drop extra PDFs/.txt here (e.g. full TRAI regulations); they are indexed automatically |
 | `rag/ingest.py` | Load docs, split by heading, chunk (800 chars, 150 overlap) |
 | `rag/embeddings.py` | all-MiniLM-L6-v2 embeddings (fastembed/ONNX) |
 | `rag/vectorstore.py` | FAISS exact cosine search, saved to `index/` |
 | `rag/prompts.py` | Prompt v1 -> v2 -> final (the iteration to show) |
-| `rag/llm.py` | Gemini / Groq / OpenAI client |
+| `rag/llm.py` | Groq / Gemini / OpenAI client (Groq first, automatic fallback) |
 | `rag/pipeline.py` | retrieve -> decline gate -> generate -> citation + number checks |
 | `app.py` | Streamlit UI |
-| `eval/` | 66-question test set + metrics (also runnable from the app's Evaluation page) |
+| `eval/` | 75-question test set + metrics (also runnable from the app's Evaluation page) |
 
 ## Evaluate (these produce YOUR real numbers for the slides)
 
