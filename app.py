@@ -28,12 +28,12 @@ h1,h2,h3{letter-spacing:-.02em;color:var(--ink)}
 /* top navigation as pills */
 div[role="radiogroup"]{gap:.4rem;flex-wrap:wrap}
 div[role="radiogroup"] label{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:.4rem 1rem;margin:0;cursor:pointer;transition:all .15s ease}
-div[role="radiogroup"] label>div:first-child{display:none}
+div[role="radiogroup"] label>*:not(:has(p)):not(input){display:none!important}
 div[role="radiogroup"] label:hover{border-color:var(--cy);background:rgba(34,211,238,.08)}
 div[role="radiogroup"] label:has(input:checked){background:linear-gradient(100deg,var(--vi),var(--cy));border-color:transparent;box-shadow:0 6px 22px -8px rgba(139,92,246,.8)}
 div[role="radiogroup"] label:has(input:checked) p{color:#fff;font-weight:700}
 div[role="radiogroup"] label p{font-size:.9rem;font-weight:500}
-.brand{font-weight:800;font-size:1.15rem;letter-spacing:-.01em;padding-top:.35rem;background:linear-gradient(100deg,#fff,var(--cy));-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand{display:flex;align-items:center;gap:.5rem;font-weight:800;font-size:1.15rem;letter-spacing:-.01em;padding-top:.3rem}.brand .tx{background:linear-gradient(100deg,#fff,var(--cy));-webkit-background-clip:text;background-clip:text;color:transparent}
 /* hero */
 .hero{padding:1.6rem 0 .2rem}
 .hero .badge{display:inline-flex;align-items:center;gap:.45rem;font-size:.78rem;font-weight:600;color:var(--cy);background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.35);border-radius:999px;padding:.28rem .85rem;margin-bottom:1rem}
@@ -155,7 +155,7 @@ if "messages" not in st.session_state:
 
 # ----------------------------------------------------------------------------- top navigation
 _b, _n = st.columns([1.1, 2.2])
-_b.markdown("<div class='brand'>📶 Telecom Rights Assistant</div>", unsafe_allow_html=True)
+_b.markdown("<div class='brand'><span>📶</span><span class='tx'>Telecom Rights Assistant</span></div>", unsafe_allow_html=True)
 with _n:
     page = st.radio("Page", ["💬 Chat", "⚙️ How it works", "🧪 Evaluation"], horizontal=True, label_visibility="collapsed")
 
