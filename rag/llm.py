@@ -67,42 +67,57 @@ class LLMClient:
     GEMINI_FALLBACK_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-lite-latest"]
 
     def _gemini_native(self, system, user, max_tokens):
+        """Fast path: thinking switched off (answers come from the passages, not reasoning),
+        and on a rate limit we move straight to the next model instead of waiting."""
         models = [self.model] + [m for m in self.GEMINI_FALLBACK_MODELS if m != self.model]
         headers = {"x-goog-api-key": self.api_key, "Content-Type": "application/json"}
-        body = {
-            "systemInstruction": {"parts": [{"text": system}]},
-            "contents": [{"role": "user", "parts": [{"text": user}]}],
-            # thinking models spend output tokens on reasoning, so leave headroom
-            "generationConfig": {"temperature": 0, "maxOutputTokens": max(max_tokens, 1024) * 4},
-        }
         last = None
-        for model in models:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-            for attempt in range(4):
-                try:
-                    r = requests.post(url, headers=headers, json=body, timeout=60)
-                except requests.exceptions.RequestException as e:
-                    last = f"Network problem reaching Gemini ({type(e).__name__}). Check the internet connection."
-                    time.sleep(2 * (attempt + 1))
-                    continue
-                if r.status_code == 200:
-                    if model != self.model:
-                        self.model = model                      # remember the model that works
+        for rnd in range(2):                                    # 2 passes over the model list
+            for model in models:
+                use_thinking_cfg = getattr(self, "_thinking_cfg_ok", {}).get(model, True)
+                for attempt in range(2):
+                    gen = {"temperature": 0, "maxOutputTokens": max(max_tokens, 1024) * 2}
+                    if use_thinking_cfg:
+                        gen["thinkingConfig"] = {"thinkingBudget": 0}
+                    body = {"systemInstruction": {"parts": [{"text": system}]},
+                            "contents": [{"role": "user", "parts": [{"text": user}]}],
+                            "generationConfig": gen}
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
                     try:
-                        parts = r.json()["candidates"][0]["content"].get("parts", [])
-                        return "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
-                    except Exception:
-                        raise LLMError("Gemini returned an empty or blocked response. Try rephrasing.")
-                if r.status_code in (429, 500, 502, 503, 504):
-                    last = f"Gemini is busy or rate-limited (HTTP {r.status_code}). Wait a few seconds and try again."
-                    time.sleep(6 * (attempt + 1))
-                    continue
-                if r.status_code in (401, 403):
-                    raise LLMError(f"Gemini rejected the API key (HTTP {r.status_code}). Check GEMINI_API_KEY.")
-                if r.status_code in (400, 404):
-                    last = f"Model '{model}' unavailable (HTTP {r.status_code}): {r.text[:160]}"
-                    break                                       # try the next model
-                raise LLMError(f"Gemini error (HTTP {r.status_code}): {r.text[:200]}")
+                        r = requests.post(url, headers=headers, json=body, timeout=40)
+                    except requests.exceptions.RequestException as e:
+                        last = f"Network problem reaching Gemini ({type(e).__name__}). Check the internet connection."
+                        time.sleep(1.5)
+                        continue
+                    if r.status_code == 200:
+                        if model != self.model:
+                            self.model = model                  # remember the model that works
+                        try:
+                            parts = r.json()["candidates"][0]["content"].get("parts", [])
+                            text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+                        except Exception:
+                            raise LLMError("Gemini returned an empty or blocked response. Try rephrasing.")
+                        if text:
+                            return text
+                        last = "Gemini returned an empty answer."
+                        break
+                    if r.status_code == 400 and use_thinking_cfg and "think" in r.text.lower():
+                        self._thinking_cfg_ok = {**getattr(self, "_thinking_cfg_ok", {}), model: False}
+                        use_thinking_cfg = False                # this model can't switch thinking off: retry without
+                        continue
+                    if r.status_code in (401, 403):
+                        raise LLMError(f"Gemini rejected the API key (HTTP {r.status_code}). Check GEMINI_API_KEY.")
+                    if r.status_code in (400, 404):
+                        last = f"Model '{model}' unavailable (HTTP {r.status_code}): {r.text[:160]}"
+                        break                                   # try the next model
+                    if r.status_code in (429, 500, 502, 503, 504):
+                        last = f"Gemini is busy or rate-limited (HTTP {r.status_code}). Wait a few seconds and try again."
+                        if r.status_code == 429:
+                            break                               # quota is per model: try the next one now
+                        time.sleep(1.5)
+                        continue
+                    raise LLMError(f"Gemini error (HTTP {r.status_code}): {r.text[:200]}")
+            time.sleep(4)                                       # every model busy: short pause, one more pass
         raise LLMError(last or "Gemini could not be reached.")
 
     def _openai_style(self, system, user, max_tokens):
