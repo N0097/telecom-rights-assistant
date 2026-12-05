@@ -41,6 +41,10 @@ class LLMClient:
     GROQ_MODELS = ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "meta-llama/llama-4-maverick-17b-128e-instruct",
                    "openai/gpt-oss-20b", "meta-llama/llama-4-scout-17b-16e-instruct", "llama-3.1-8b-instant"]
 
+    # order tried when a model hits its free rate limit (smaller models last)
+    GROQ_ROTATION = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b",
+                     "meta-llama/llama-4-scout-17b-16e-instruct", "llama-3.1-8b-instant"]
+
     def __init__(self, provider, api_key, model, base_url):
         self.provider, self.api_key, self.model, self.base_url = provider, api_key, model, base_url.rstrip("/")
 
@@ -144,6 +148,16 @@ class LLMClient:
         }
         if "gpt-oss" in self.model:                 # reasoning model: keep thinking short, leave room for the answer
             body["reasoning_effort"], body["max_tokens"] = "low", max_tokens * 3
+        if self.provider == "groq" and getattr(self, "_limited", None):
+            for m in self.GROQ_ROTATION:                # go back to the best model as soon as its limit has reset
+                if time.time() - self._limited.get(m, 0) > 60 and m not in getattr(self, "_dead", set()):
+                    if m != self.model:
+                        self.model = body["model"] = m
+                        body.pop("reasoning_effort", None)
+                        body["max_tokens"] = max_tokens
+                        if "gpt-oss" in m:
+                            body["reasoning_effort"], body["max_tokens"] = "low", max_tokens * 3
+                    break
         last = None
         for attempt in range(6):
             try:
@@ -162,6 +176,21 @@ class LLMClient:
                 continue
             if r.status_code in (429, 500, 502, 503, 504):
                 last = f"The language model is busy or rate-limited (HTTP {r.status_code}). Wait a few seconds and try again."
+                if self.provider == "groq":
+                    # each Groq model has its own free quota: move to the next model instead of waiting
+                    limited = getattr(self, "_limited", {})
+                    limited[self.model] = time.time()
+                    self._limited = limited
+                    order = [m for m in self.GROQ_ROTATION if m not in getattr(self, "_dead", set())]
+                    fresh = [m for m in order if time.time() - limited.get(m, 0) > 60]
+                    if fresh:
+                        self.model = body["model"] = fresh[0]
+                        body.pop("reasoning_effort", None)
+                        body["max_tokens"] = max_tokens
+                        if "gpt-oss" in self.model:
+                            body["reasoning_effort"], body["max_tokens"] = "low", max_tokens * 3
+                        continue
+                    break
                 if attempt >= 1:
                     break                               # give the next provider a chance instead of waiting
                 time.sleep(2.0 * (attempt + 1))
