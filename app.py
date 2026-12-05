@@ -19,51 +19,62 @@ st.set_page_config(page_title="Telecom Rights Assistant", page_icon="📶", layo
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-:root{--blue:#2563eb;--blue2:#4f46e5;--soft:#eef3ff;--green:#0b7a4b;--gsoft:#e3f6ec;--red:#c42b1c;--rsoft:#fdeceb;--mute:#5b6b80;--line:#e3e9f3;--ink:#0f172a}
+:root{--cy:#22d3ee;--vi:#8b5cf6;--bl:#60a5fa;--green:#4ade80;--red:#f87171;--mute:#9aa6bf;--line:rgba(255,255,255,.09);--card:rgba(255,255,255,.045);--ink:#f1f5ff}
 html,body,[class*="css"],.stApp{font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif}
-.stApp{background:radial-gradient(1200px 420px at 50% -120px,#e4ecff 0,#f6f9ff 45%,#ffffff 100%)}
+.stApp{background:radial-gradient(900px 420px at 12% -80px,rgba(139,92,246,.28) 0,transparent 60%),radial-gradient(800px 420px at 92% -60px,rgba(34,211,238,.20) 0,transparent 60%),#0a0e1a;color:var(--ink)}
 header[data-testid="stHeader"]{background:transparent}
-.block-container{padding-top:2rem;max-width:1120px}
+.block-container{padding-top:1.6rem;max-width:1120px}
 h1,h2,h3{letter-spacing:-.02em;color:var(--ink)}
+/* top navigation as pills */
+div[role="radiogroup"]{gap:.4rem;flex-wrap:wrap}
+div[role="radiogroup"] label{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:.4rem 1rem;margin:0;cursor:pointer;transition:all .15s ease}
+div[role="radiogroup"] label>div:first-child{display:none}
+div[role="radiogroup"] label:hover{border-color:var(--cy);background:rgba(34,211,238,.08)}
+div[role="radiogroup"] label:has(input:checked){background:linear-gradient(100deg,var(--vi),var(--cy));border-color:transparent;box-shadow:0 6px 22px -8px rgba(139,92,246,.8)}
+div[role="radiogroup"] label:has(input:checked) p{color:#fff;font-weight:700}
+div[role="radiogroup"] label p{font-size:.9rem;font-weight:500}
+.brand{font-weight:800;font-size:1.15rem;letter-spacing:-.01em;padding-top:.35rem;background:linear-gradient(100deg,#fff,var(--cy));-webkit-background-clip:text;background-clip:text;color:transparent}
 /* hero */
-.hero{padding:.4rem 0 .2rem}
-.hero .badge{display:inline-flex;align-items:center;gap:.4rem;font-size:.78rem;font-weight:600;color:var(--blue);background:#fff;border:1px solid #d6e1fb;border-radius:999px;padding:.25rem .8rem;box-shadow:0 1px 2px rgba(37,99,235,.08);margin-bottom:.9rem}
-.hero h1{font-size:2.9rem;font-weight:800;line-height:1.08;margin:0 0 .7rem;background:linear-gradient(100deg,#0f172a 0,#1d4ed8 55%,#4f46e5 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
-.hero p{color:var(--mute);font-size:1.06rem;line-height:1.55;max-width:64ch;margin:0}
-.trust{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0 1.4rem}
-.trust span{font-size:.84rem;color:#27415f;background:#fff;border:1px solid var(--line);border-radius:999px;padding:.3rem .85rem;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.hero{padding:1.6rem 0 .2rem}
+.hero .badge{display:inline-flex;align-items:center;gap:.45rem;font-size:.78rem;font-weight:600;color:var(--cy);background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.35);border-radius:999px;padding:.28rem .85rem;margin-bottom:1rem}
+.hero .badge::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green)}
+.hero h1{font-size:3.1rem;font-weight:800;line-height:1.06;margin:0 0 .8rem;background:linear-gradient(100deg,#fff 0,#a5b4fc 45%,var(--cy) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--mute);font-size:1.06rem;line-height:1.6;max-width:66ch;margin:0}
+.trust{display:flex;flex-wrap:wrap;gap:.5rem;margin:1.1rem 0 1.5rem}
+.trust span{font-size:.84rem;color:#cbd5ee;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:.32rem .9rem}
 .trust span::before{content:"✓ ";color:var(--green);font-weight:700}
 /* topic cards */
-[data-testid="stVerticalBlockBorderWrapper"]{border-radius:18px!important;border:1px solid var(--line)!important;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px -12px rgba(37,99,235,.18);transition:transform .15s ease,box-shadow .15s ease}
-[data-testid="stVerticalBlockBorderWrapper"]:hover{transform:translateY(-2px);box-shadow:0 2px 4px rgba(15,23,42,.05),0 14px 30px -12px rgba(37,99,235,.28)}
-[data-testid="stMain"] .stButton button,.main .stButton button{width:100%;justify-content:flex-start;text-align:left;border:1px solid #e0e8f6;background:#f7f9ff;color:#1e293b;border-radius:12px;font-size:.88rem;font-weight:500;line-height:1.35;padding:.55rem .75rem;transition:all .12s ease}
-[data-testid="stMain"] .stButton button:hover,.main .stButton button:hover{border-color:var(--blue);background:var(--soft);color:var(--blue);transform:translateX(2px)}
+[data-testid="stVerticalBlockBorderWrapper"]{border-radius:18px!important;border:1px solid var(--line)!important;background:var(--card);backdrop-filter:blur(6px);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+[data-testid="stVerticalBlockBorderWrapper"]:hover{transform:translateY(-3px);border-color:rgba(34,211,238,.5)!important;box-shadow:0 18px 40px -18px rgba(34,211,238,.45)}
+[data-testid="stMain"] .stButton button,.main .stButton button{width:100%;justify-content:flex-start;text-align:left;border:1px solid var(--line);background:rgba(255,255,255,.035);color:#d7def0;border-radius:12px;font-size:.88rem;font-weight:500;line-height:1.35;padding:.55rem .75rem;transition:all .12s ease}
+[data-testid="stMain"] .stButton button:hover,.main .stButton button:hover{border-color:var(--cy);background:rgba(34,211,238,.10);color:#fff;transform:translateX(3px)}
 /* chat */
-[data-testid="stChatMessage"]{border:1px solid var(--line);border-radius:18px;background:#fff;padding:1rem 1.15rem;margin-bottom:.8rem;box-shadow:0 1px 2px rgba(15,23,42,.04)}
-[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]){background:linear-gradient(135deg,#eaf1ff,#f3f0ff);border-color:#d9e3fb}
-[data-testid="stChatMessage"] p{line-height:1.62}
-[data-testid="stChatInput"]{border-radius:18px;box-shadow:0 10px 30px -12px rgba(37,99,235,.35);border:1px solid #cfdcf7}
+[data-testid="stChatMessage"]{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:1rem 1.15rem;margin-bottom:.8rem}
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]){background:linear-gradient(135deg,rgba(139,92,246,.22),rgba(34,211,238,.10));border-color:rgba(139,92,246,.4)}
+[data-testid="stChatMessage"] p{line-height:1.65;color:#e6ebf8}
+[data-testid="stChatInput"]{border-radius:18px;border:1px solid rgba(139,92,246,.5);box-shadow:0 0 0 1px rgba(34,211,238,.08),0 12px 36px -14px rgba(139,92,246,.6)}
 [data-testid="stBottom"]>div{background:transparent}
-[data-testid="stExpander"]{border-radius:14px;border:1px solid var(--line);background:#fbfcff}
+[data-testid="stExpander"]{border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
 /* tags */
-.tag{display:inline-block;font-size:.76rem;font-weight:700;border-radius:999px;padding:.2rem .7rem;margin-bottom:.5rem;letter-spacing:.01em}
-.tag.ok{background:var(--gsoft);color:var(--green)}
-.tag.no{background:var(--rsoft);color:var(--red)}
-.tag.info{background:var(--soft);color:var(--blue)}
+.tag{display:inline-block;font-size:.76rem;font-weight:700;border-radius:999px;padding:.22rem .75rem;margin-bottom:.55rem;letter-spacing:.01em;border:1px solid transparent}
+.tag.ok{background:rgba(74,222,128,.12);color:var(--green);border-color:rgba(74,222,128,.35)}
+.tag.no{background:rgba(248,113,113,.12);color:var(--red);border-color:rgba(248,113,113,.35)}
+.tag.info{background:rgba(96,165,250,.12);color:var(--bl);border-color:rgba(96,165,250,.35)}
 .src-meta{color:var(--mute);font-size:.8rem}
-.bar{height:6px;border-radius:4px;background:#eef1f5;overflow:hidden;margin:.2rem 0 .5rem}
-.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--blue2))}
-.kpi{border:1px solid var(--line);border-radius:16px;padding:.9rem 1.1rem;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.04)}
-.kpi b{display:block;font-size:1.8rem;line-height:1.1;color:var(--blue)}
+.bar{height:6px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;margin:.2rem 0 .5rem}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--vi),var(--cy))}
+.kpi{border:1px solid var(--line);border-radius:16px;padding:.9rem 1.1rem;background:var(--card)}
+.kpi b{display:block;font-size:1.8rem;line-height:1.1;color:var(--cy)}
 .kpi span{color:var(--mute);font-size:.85rem}
 .flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.7rem}
-.flow div{border:1px solid var(--line);border-radius:14px;padding:.9rem;font-size:.9rem;color:var(--mute);background:#fff}
+.flow div{border:1px solid var(--line);border-radius:14px;padding:.9rem;font-size:.9rem;color:var(--mute);background:var(--card)}
 .flow div b{display:block;color:var(--ink);font-size:1rem;margin-bottom:.2rem}
-.flow .g{border:2px solid var(--blue)}
+.flow .g{border:1px solid var(--cy);box-shadow:0 0 24px -10px var(--cy)}
+[data-testid="stMetric"]{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:.8rem 1rem}
 /* sidebar */
-section[data-testid="stSidebar"]{background:linear-gradient(180deg,#f3f7ff 0,#ffffff 60%);border-right:1px solid var(--line)}
-section[data-testid="stSidebar"] .stButton button{justify-content:flex-start;text-align:left;border:0;background:transparent;font-size:.88rem;padding:.35rem .5rem;border-radius:10px}
-section[data-testid="stSidebar"] .stButton button:hover{background:var(--soft);color:var(--blue);transform:none}
+section[data-testid="stSidebar"]{background:linear-gradient(180deg,#0f1426 0,#0a0e1a 100%);border-right:1px solid var(--line)}
+section[data-testid="stSidebar"] .stButton button{justify-content:flex-start;text-align:left;border:0;background:transparent;color:#cdd6ec;font-size:.88rem;padding:.35rem .5rem;border-radius:10px}
+section[data-testid="stSidebar"] .stButton button:hover{background:rgba(34,211,238,.10);color:#fff;transform:none}
 section[data-testid="stSidebar"] h3{font-weight:800}
 </style>""", unsafe_allow_html=True)
 
@@ -142,11 +153,16 @@ if "messages" not in st.session_state:
     st.session_state.messages = []
 
 
+# ----------------------------------------------------------------------------- top navigation
+_b, _n = st.columns([1.1, 2.2])
+_b.markdown("<div class='brand'>📶 Telecom Rights Assistant</div>", unsafe_allow_html=True)
+with _n:
+    page = st.radio("Page", ["💬 Chat", "⚙️ How it works", "🧪 Evaluation"], horizontal=True, label_visibility="collapsed")
+
 # ----------------------------------------------------------------------------- sidebar
 with st.sidebar:
     st.markdown("### 📶 Telecom Rights Assistant")
     st.caption("TRAI & DoT rules for Indian mobile users, with sources.")
-    page = st.radio("Page", ["💬 Chat", "⚙️ How it works", "🧪 Evaluation"], label_visibility="collapsed")
     if page == "💬 Chat":
         if st.button("＋ New conversation"):
             st.session_state.messages = []
@@ -336,7 +352,7 @@ def how_page():
         ["Chunk by heading, 800 chars / 150 overlap", "One FAQ or one rule per chunk keeps a deadline next to its condition; overlap rescues sentences cut at a boundary. Tested 400/800/1200 on the Evaluation page: 400 chars missed 1 of 52 questions in the top 4; 800 and 1200 found all 52."],
         ["all-MiniLM-L6-v2 (384-d)", "Free, fast on CPU, no API key; the LLM rewrites non-English questions into English first."],
         ["FAISS exact inner-product index", f"{pipe.meta['n_chunks']} chunks: exact search is instant; vectors are normalised so inner product = cosine."],
-        ["Dense retrieval (tested against hybrid and keywords)", "On our 52 answerable test questions, dense put the right document in the top 5 for 52/52 (MRR 0.921); hybrid with TF-IDF got 50/52 (0.897), keywords alone 49/52 (0.864). So dense is the default; the others stay in Settings."],
+        ["Dense retrieval (tested against hybrid and keywords)", "On our 60 answerable test questions, dense put the right document first for 48 and in the top 5 for 55 (MRR 0.856); hybrid with TF-IDF got 46 and 57 (0.844), keywords alone 45 and 53 (0.794). Dense also won on first-hit accuracy, so it is the default; the others stay in Settings."],
         ["LLM query rewriting", "Our tests showed real users’ words rarely match regulatory words; 3 rewrites close that gap."],
         ["Three decline gates", "Topic check, score threshold and INSUFFICIENT_CONTEXT, plus a figure check, keep answers grounded."],
     ], columns=["Choice", "Why"]))
