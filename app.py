@@ -69,6 +69,10 @@ except Exception as e:
     st.info("Try reloading the page. If this keeps happening, the embedding model download may have failed.")
     st.stop()
 
+if pipe.llm is None:                      # key added in Secrets after the app started: pick it up without a reboot
+    from rag.llm import LLMClient
+    pipe.llm = LLMClient.from_env()
+
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
