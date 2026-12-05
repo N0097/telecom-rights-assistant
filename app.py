@@ -254,6 +254,66 @@ def how_page():
                  column_config={"Source": st.column_config.LinkColumn("Source")})
 
 
+# ----------------------------------------------------------------------------- background full-pipeline tests
+@st.cache_resource
+def eval_jobs():
+    """Server-wide registry: config -> job. Survives page reloads and dropped connections."""
+    return {}
+
+
+def start_eval_job(cfg, tests, pace):
+    import copy
+    import threading
+    from eval import run_eval as ev
+    jobs = eval_jobs()
+    if cfg in jobs and not jobs[cfg]["done"]:
+        return                                   # already running
+    job = {"rows": [], "n": len(tests), "done": False, "error": None, "line": "Starting…", "started": time.time()}
+    jobs[cfg] = job
+    p2 = copy.copy(pipe)                         # own settings; shares the index and the model
+    p2.prompt_version, p2.query_gate = cfg, cfg == "final"
+    if cfg == "v1":
+        p2.min_score = -1.0                      # baseline: no score gate
+
+    def work():
+        try:
+            for t in tests:
+                job["rows"] += ev.llm_rows(p2, [t], pace, progress=lambda i, n, line: job.__setitem__("line", line.strip()))
+        except Exception as e:
+            job["error"] = f"{type(e).__name__}: {e}"
+        finally:
+            job["done"] = True
+            job["secs"] = int(time.time() - job["started"])
+
+    threading.Thread(target=work, daemon=True).start()
+
+
+@st.fragment(run_every=5)
+def show_eval_jobs():
+    from eval import run_eval as ev
+    names = {"final": "Final: final prompt + all gates", "v2": "Iteration 2: v2 prompt + score gate", "v1": "Baseline: v1 prompt, no gates"}
+    for cfg_name, job in list(eval_jobs().items()):
+        rows = list(job["rows"])
+        st.subheader(f"Full pipeline · {names.get(cfg_name, cfg_name)}")
+        if not job["done"]:
+            st.progress(len(rows) / job["n"], text=f"{len(rows)}/{job['n']} · {job['line']}")
+        elif job["error"]:
+            st.error(f"Stopped after {len(rows)} questions: {job['error']}")
+        if not rows:
+            continue
+        s = ev.llm_summary(rows)
+        a, b, c, d = st.columns(4)
+        a.markdown(f"<div class='kpi'><b>{s['answer_correct']}</b><span>answers correct (answerable)</span></div>", unsafe_allow_html=True)
+        b.markdown(f"<div class='kpi'><b>{s['oos_declined']}</b><span>off-topic declined</span></div>", unsafe_allow_html=True)
+        c.markdown(f"<div class='kpi'><b>{s['answered_and_grounded']}</b><span>answers grounded</span></div>", unsafe_allow_html=True)
+        d.markdown(f"<div class='kpi'><b>{s['false_refusals']}</b><span>wrongly declined</span></div>", unsafe_allow_html=True)
+        df = pd.DataFrame(rows)[["id", "category", "question", "status", "correct", "grounded", "top_score", "reason", "warnings", "answer"]]
+        st.dataframe(df, hide_index=True)
+        if job["done"]:
+            st.download_button(f"Download {cfg_name} results (CSV)", df.to_csv(index=False), f"full_{cfg_name}_results.csv", key=f"dl-{cfg_name}")
+            st.code(json.dumps({**s, "seconds": job.get("secs")}, indent=2), language="json")
+
+
 # ----------------------------------------------------------------------------- page: evaluation
 def eval_page():
     from eval import run_eval as ev
@@ -276,18 +336,9 @@ def eval_page():
                        format_func={"final": "Final: final prompt + all gates", "v2": "Iteration 2: v2 prompt + score gate", "v1": "Baseline: v1 prompt, no gates"}.get)
     pace = c3.slider("Seconds between questions (free API pacing)", 0, 10, 4)
     if c3.button("3 · Run full test with the AI", disabled=pipe.llm is None):
-        saved = (pipe.prompt_version, pipe.min_score, pipe.query_gate)
-        pipe.prompt_version = cfg
-        pipe.query_gate = cfg == "final"
-        if cfg == "v1":
-            pipe.min_score = -1.0
-        bar = st.progress(0.0, text="Starting…")
-        try:
-            rows = ev.llm_rows(pipe, tests, pace, progress=lambda i, n, line: bar.progress(i / n, text=line.strip()))
-        finally:
-            pipe.prompt_version, pipe.min_score, pipe.query_gate = saved
-        st.session_state.setdefault("ev_llm", {})[cfg] = (rows, ev.llm_summary(rows))
-        bar.empty()
+        start_eval_job(cfg, tests, pace)
+    st.caption("Full tests run on the server in the background, so they keep going if this page reloads; "
+               "results stay here for everyone until the app restarts.")
 
     if "ev_ret" in st.session_state:
         rows, s, (th, bal), modes = st.session_state.ev_ret
@@ -306,18 +357,7 @@ def eval_page():
     if "ev_abl" in st.session_state:
         st.subheader("Chunk-size ablation")
         st.dataframe(pd.DataFrame(st.session_state.ev_abl).drop(columns=["_line"]), hide_index=True)
-    for cfg_name, (rows, s) in st.session_state.get("ev_llm", {}).items():
-        st.subheader(f"Full pipeline · {cfg_name}")
-        a, b, c, d = st.columns(4)
-        a.markdown(f"<div class='kpi'><b>{s['answer_correct']}</b><span>answers correct (answerable)</span></div>", unsafe_allow_html=True)
-        b.markdown(f"<div class='kpi'><b>{s['oos_declined']}</b><span>off-topic declined</span></div>", unsafe_allow_html=True)
-        c.markdown(f"<div class='kpi'><b>{s['answered_and_grounded']}</b><span>answers grounded</span></div>", unsafe_allow_html=True)
-        d.markdown(f"<div class='kpi'><b>{s['false_refusals']}</b><span>wrongly declined</span></div>", unsafe_allow_html=True)
-        df = pd.DataFrame(rows)[["id", "category", "question", "status", "correct", "grounded", "top_score", "reason", "warnings", "answer"]]
-        st.dataframe(df, hide_index=True)
-        st.download_button(f"Download {cfg_name} results (CSV)", df.to_csv(index=False), f"full_{cfg_name}_results.csv", key=f"dl-{cfg_name}")
-        st.code(json.dumps(s, indent=2), language="json")
-
+    show_eval_jobs()
 
 if page.startswith("💬"):
     chat_page()
