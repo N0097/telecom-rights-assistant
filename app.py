@@ -52,7 +52,46 @@ TOPICS = {
     "Plans, recharges and roaming": ["Is there a recharge with only calls and SMS, no data?", "Can my operator raise my plan price right after I join?", "Is international roaming switched on by default?"],
     "Data, network and outages": ["How do I turn off mobile data on my connection?", "What happens if the network is down in my district for a day?", "Do operators have to publish coverage maps?"],
     "Bills, prepaid and caller tunes": ["Meri SIM kitne din bina recharge ke chalegi?", "A caller tune was activated without my consent. What can I do?", "How long does the operator take to close my connection?"],
+    "Fraud, scams and safety": ["I got a call saying my SIM will be blocked. Is it real?", "Where do I report a fraud call or WhatsApp message?", "I lost money to an online scam. What should I do?"],
+    "5G, eSIM and calling": ["What is 5G and do I need a new phone for it?", "How do I get an eSIM?", "What is Wi-Fi calling and how do I turn it on?"],
 }
+
+SMALL_TALK = [
+    (r"(hi+|hello|hey+|hii+|namaste|namaskar|hola|good (morning|afternoon|evening)|yo)\b", "hello"),
+    (r"(thanks|thank you|thank u|thx|ty|shukriya|dhanyavaad|dhanyavad|ok|okay|cool|nice|great|got it)\b", "thanks"),
+    (r"(bye|goodbye|see you|tata)\b", "bye"),
+    (r"(help|what can you do|what do you do|who are you|what are you|what do you know|kya kar sakte ho|tum kaun ho|how does this work)\b", "help"),
+]
+
+
+def small_talk(text):
+    """Greetings, thanks and 'what can you do' get a friendly reply instead of a search."""
+    t = re.sub(r"[^\w\s']", " ", text.lower()).strip()
+    if not t or len(t) > 60:
+        return None
+    for pattern, kind in SMALL_TALK:
+        filler = r"(\s+(there|bot|bro|buddy|sir|ji|everyone|all|a lot|so much|very much|again|man|dude|bhai|yaar|claude))*"
+        hit = re.fullmatch(pattern + filler, t)
+        if hit:
+            topics = ", ".join(k.lower() for k in TOPICS)
+            if kind == "thanks":
+                return "You're welcome! Ask me anything else about your mobile connection, in any language."
+            if kind == "bye":
+                return "Bye! Come back any time you have a question about your mobile connection."
+            intro = "Hi! 👋 " if kind == "hello" else ""
+            return (f"{intro}I'm the Telecom Rights Assistant. I answer questions about mobile and internet services in India "
+                    f"from official TRAI and DoT documents, and I show you the source for every answer.\n\n"
+                    f"I can help with: {topics}.\n\nAsk in any language, for example *“How do I port my number?”*, "
+                    f"*“Spam calls kaise band karun?”* or *“What is 5G?”*")
+    return None
+
+
+def suggestions(question, k=3):
+    """Questions the bot can answer that are closest in wording to what was asked."""
+    words = set(re.findall(r"[a-z0-9]+", question.lower())) - {"the", "a", "is", "my", "i", "to", "how", "do", "what", "can", "of", "in", "and", "for", "it"}
+    pool = [q for qs in TOPICS.values() for q in qs]
+    scored = sorted(pool, key=lambda q: -len(words & set(re.findall(r"[a-z0-9]+", q.lower()))))
+    return scored[:k]
 
 
 # ----------------------------------------------------------------------------- pipeline (loading + error state)
@@ -122,7 +161,7 @@ def source_cards(sources, show_scores=True):
             st.caption(f"{s['source_type']} · {s['date']} · {link}")
 
 
-def render_answer(a):
+def render_answer(a, key="new"):
     show = st.session_state.get("show_scores", True)
     if a.status == "empty":
         st.warning(a.reason)
@@ -131,6 +170,11 @@ def render_answer(a):
         st.markdown("<span class='tag no'>Not covered by my sources</span>", unsafe_allow_html=True)
         st.markdown(a.text)
         st.caption(f"Why: {a.reason}")
+        st.markdown("**Questions I can answer:**")
+        for i, q in enumerate(suggestions(a.question)):
+            if st.button(q, key=f"sug-{key}-{i}"):
+                st.session_state.pending = q
+                st.rerun()
         if a.sources:
             with st.expander("Closest passages I found (not used to answer)"):
                 for s in a.sources[:3]:
@@ -181,7 +225,7 @@ def chat_page():
                 st.markdown("<div class='trust'><span>Answers cite official sources</span><span>Says so when it doesn’t know</span>"
                             "<span>Replies in your language</span><span>Newer rules beat outdated FAQs</span></div>", unsafe_allow_html=True)
             items = [(topic, TOPICS[topic])] if topic else list(TOPICS.items())
-            cols = st.columns(2 if topic else 4)
+            cols = st.columns(2 if topic else 5)
             for i, (name, qs) in enumerate(items):
                 with cols[i % len(cols)].container(border=True):
                     st.markdown(f"**{name}**")
@@ -192,12 +236,14 @@ def chat_page():
             if pipe.llm is None:
                 st.info("No AI key is configured, so I'll show the matching official passages instead of a written answer.")
 
-    for m in st.session_state.messages:
+    for i, m in enumerate(st.session_state.messages):
         with st.chat_message(m["role"], avatar="🧑" if m["role"] == "user" else "📶"):
             if m["role"] == "user":
                 st.markdown(m["content"])
+            elif "chat" in m:
+                st.markdown(m["chat"])
             else:
-                render_answer(m["answer"])
+                render_answer(m["answer"], key=str(i))
 
     prompt = st.chat_input("Ask any telecom question, in any language…")
     if not prompt and st.session_state.get("pending"):
@@ -208,10 +254,23 @@ def chat_page():
         st.session_state.messages.append({"role": "user", "content": prompt})
         with st.chat_message("user", avatar="🧑"):
             st.markdown(prompt)
+        reply = small_talk(prompt)
+        if reply:
+            with st.chat_message("assistant", avatar="📶"):
+                st.markdown(reply)
+            st.session_state.messages.append({"role": "assistant", "chat": reply})
+            st.caption("Information from TRAI and DoT documents as of 5 Dec 2026. Not legal advice.")
+            return
         with st.chat_message("assistant", avatar="📶"):
             with st.spinner("Reading the official documents and writing your answer…"):
                 try:
-                    answer = pipe.ask(prompt)
+                    history = []
+                    for m in st.session_state.messages[:-1][-6:]:
+                        if m["role"] == "user":
+                            history.append(("user", m["content"]))
+                        elif "answer" in m and m["answer"].status == "answered":
+                            history.append(("assistant", m["answer"].text))
+                    answer = pipe.ask(prompt, history=history)
                 except Exception as e:               # never crash the page
                     from rag.pipeline import Answer
                     answer = Answer(question=prompt, status="error", reason=f"Unexpected error: {e}")
@@ -223,6 +282,16 @@ def chat_page():
 # ----------------------------------------------------------------------------- page: how it works
 def how_page():
     st.title("How it works")
+    p1, p2, p3 = st.columns(3)
+    p1.markdown("**The problem**  \nIndian mobile users face spam and scam calls, stuck number porting, lost phones, "
+                "surprise charges and unanswered complaints. The rules that protect them are spread across TRAI and DoT "
+                "documents, they keep changing, and they are written in legal English.")
+    p2.markdown("**Who it is for**  \nAnyone with a phone in India: students, first-time SIM users, elderly and rural "
+                "users, people who are more comfortable in Hindi or another Indian language.")
+    p3.markdown("**What the bot does**  \nYou ask in your own words and language. It finds the current official rule, "
+                "answers in your language in a few lines, shows the exact source, and says so when it does not know, "
+                "instead of guessing.")
+    st.divider()
     st.markdown("Retrieval-Augmented Generation: first **find** the most relevant passages in our official documents, "
                 "then let the language model **write** an answer using only those passages, with citations. "
                 "Three checks (blue) let it say *“I can’t answer that”* instead of guessing.")
