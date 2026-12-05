@@ -12,9 +12,9 @@ import time
 
 import requests
 
-PROVIDERS = {
-    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", ["GEMINI_API_KEY", "GOOGLE_API_KEY"], "gemini-flash-latest"),
+PROVIDERS = {                             # order = preference when several keys are set
     "groq": ("https://api.groq.com/openai/v1", ["GROQ_API_KEY"], "llama-3.3-70b-versatile"),
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", ["GEMINI_API_KEY", "GOOGLE_API_KEY"], "gemini-flash-latest"),
     "openai": ("https://api.openai.com/v1", ["OPENAI_API_KEY"], "gpt-4o-mini"),
 }
 
@@ -38,6 +38,9 @@ def get_setting(name, default=None):
 
 
 class LLMClient:
+    GROQ_MODELS = ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "meta-llama/llama-4-maverick-17b-128e-instruct",
+                   "openai/gpt-oss-20b", "meta-llama/llama-4-scout-17b-16e-instruct", "llama-3.1-8b-instant"]
+
     def __init__(self, provider, api_key, model, base_url):
         self.provider, self.api_key, self.model, self.base_url = provider, api_key, model, base_url.rstrip("/")
 
@@ -47,15 +50,19 @@ class LLMClient:
 
     @classmethod
     def from_env(cls):
-        """Return a client, or None if no API key is configured."""
+        """Return a client (a fallback chain if several keys are set), or None if no key is configured."""
         forced = (get_setting("LLM_PROVIDER") or "").lower()
         names = [forced] if forced in PROVIDERS else list(PROVIDERS)
+        clients = []
         for p in names:
             base, key_names, default_model = PROVIDERS[p]
             key = next((get_setting(k) for k in key_names if get_setting(k)), None)
             if key:
-                return cls(p, key, get_setting("LLM_MODEL", default_model), get_setting("LLM_BASE_URL", base))
-        return None
+                model = get_setting("LLM_MODEL") if (get_setting("LLM_MODEL") and (forced == p or not clients)) else default_model
+                clients.append(cls(p, key, model, get_setting("LLM_BASE_URL", base) if forced == p else base))
+        if not clients:
+            return None
+        return clients[0] if len(clients) == 1 else FallbackLLM(clients)
 
     def chat(self, system: str, user: str, max_tokens: int = 500) -> str:
         if self.provider == "gemini":
@@ -64,7 +71,7 @@ class LLMClient:
 
     # Gemini's native API. New AI Studio keys (starting "AQ.") only work here,
     # not on the OpenAI-compatible endpoint.
-    GEMINI_FALLBACK_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-lite-latest"]
+    GEMINI_FALLBACK_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash"]
 
     # ways to switch thinking off (it only slows answers that come from given passages);
     # models reject the ones they don't support with HTTP 400, so we fall through to the next
@@ -135,8 +142,10 @@ class LLMClient:
             "max_tokens": max_tokens,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         }
+        if "gpt-oss" in self.model:                 # reasoning model: keep thinking short, leave room for the answer
+            body["reasoning_effort"], body["max_tokens"] = "low", max_tokens * 3
         last = None
-        for attempt in range(3):
+        for attempt in range(6):
             try:
                 r = requests.post(url, headers=headers, json=body, timeout=45)
             except requests.exceptions.RequestException as e:
@@ -153,11 +162,43 @@ class LLMClient:
                 continue
             if r.status_code in (429, 500, 502, 503, 504):
                 last = f"The language model is busy or rate-limited (HTTP {r.status_code}). Wait a few seconds and try again."
+                if attempt >= 1:
+                    break                               # give the next provider a chance instead of waiting
                 time.sleep(2.0 * (attempt + 1))
                 continue
             if r.status_code in (401, 403):
                 raise LLMError("The API key was rejected (HTTP %d). Check the key in your secrets/environment." % r.status_code)
+            if r.status_code in (400, 404) and self.provider == "groq" and "model" in r.text.lower():
+                nxt = [m for m in self.GROQ_MODELS if m != self.model and m not in getattr(self, "_dead", set())]
+                self._dead = getattr(self, "_dead", set()) | {self.model}
+                if nxt:                                 # model retired or unknown -> try the next Groq model
+                    self.model = body["model"] = nxt[0]
+                    if "gpt-oss" in self.model:
+                        body["reasoning_effort"], body["max_tokens"] = "low", max_tokens * 3
+                    continue
             if r.status_code == 404:
                 raise LLMError(f"Model '{self.model}' was not found. Set LLM_MODEL to a model your key can use.")
             raise LLMError(f"Language model error (HTTP {r.status_code}): {r.text[:200]}")
         raise LLMError(last or "The language model could not be reached.")
+
+
+class FallbackLLM:
+    """Tries each configured provider in order (e.g. Groq, then Gemini) so one busy API never stops the bot."""
+
+    def __init__(self, clients):
+        self.clients, self.current = clients, clients[0]
+
+    @property
+    def label(self):
+        return self.current.label
+
+    def chat(self, system, user, max_tokens=500):
+        errors = []
+        for c in self.clients:
+            try:
+                out = c.chat(system, user, max_tokens)
+                self.current = c
+                return out
+            except LLMError as e:
+                errors.append(f"{c.provider}: {e}")
+        raise LLMError(" | ".join(errors))
