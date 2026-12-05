@@ -255,7 +255,7 @@ class RAGPipeline:
         system = PROMPTS[self.prompt_version].format(context=build_context(hits))
         t1 = time.time()
         try:
-            raw = self.llm.chat(system, standalone, max_tokens=700)
+            raw = self.llm.chat(system, standalone, max_tokens=1000)
         except LLMError as e:
             ans.status, ans.reason = "error", str(e)
             ans.text = "I couldn't generate an answer. The most relevant passages are shown below."
