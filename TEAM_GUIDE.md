@@ -5,7 +5,7 @@ Live app: https://telecom-rights-assistant.streamlit.app · Code: https://github
 ## 1. RAG in two minutes
 A language model alone can invent facts. RAG = **R**etrieve relevant text from YOUR documents first, then make the model **G**enerate an answer using only that text.
 
-OFFLINE (once): 25 documents -> **chunk** (by heading, 800 chars, 150 overlap -> 145 chunks) -> **embed** (each chunk -> 384 numbers with all-MiniLM-L6-v2) -> **store** in a FAISS index.
+OFFLINE (once): 52 documents -> **chunk** (by heading, 800 chars, 150 overlap -> 286 chunks) -> **embed** (each chunk -> 384 numbers with all-MiniLM-L6-v2) -> **store** in a FAISS index.
 ONLINE (each question): question (any language) -> **query step** (LLM: is it on-topic? + writes 3 English search queries in the documents' words) -> **retrieve** top-5 chunks by cosine similarity -> if best score < 0.30, **decline** -> else grounded **prompt** -> LLM answers with [1][2] citations, in the user's language, or says INSUFFICIENT_CONTEXT -> we **check** citations and numbers -> show answer + sources.
 
 ## 2. Problem and users
@@ -14,7 +14,7 @@ ONLINE (each question): question (any language) -> **query step** (LLM: is it on
 - The bot gives the current rule, cites the document, replies in the user's language, and says "I can't answer that" for anything else (today's prices, operator comparisons, phone troubleshooting).
 
 ## 3. Dataset
-25 documents, 145 chunks. 14 are TRAI's official consumer FAQ pages (73 Q&As, kept in TRAI's own words); 11 are rule summaries (spam rules 2025/2026, complaint rules 2026, QoS 2024/2026, voice-only vouchers, Sanchar Saathi, CEIR, SIM limits, prepaid deactivation). 19 primary, 3 mixed, 3 secondary (news) - all labelled in each file's header with URL and date.
+52 documents, 286 chunks. 14 are TRAI's official consumer FAQ pages (73 Q&As, kept in TRAI's own words); 14 are rules and regulations; 8 cover safety, fraud and devices; 16 explain how the technology works (5G, Wi-Fi, VPN, satellite internet, speed terms, fixing No Service). 26 official, 3 operator or device-maker pages, 23 secondary summaries - all labelled in each file's header with URL and date.
 **Say honestly:** the 11 summaries were drafted with AI help and checked against the links; 3 rely on news reports. QoS penalty amounts and call-drop limits are deliberately NOT in the data, to test refusals.
 
 ## 4. Choices and WHY (expect these questions)
@@ -22,8 +22,8 @@ ONLINE (each question): question (any language) -> **query step** (LLM: is it on
 |---|---|
 | 800 chars, 150 overlap | One rule + its number stay together. Measured: 400 chars missed 1 of 52 questions in the top 4; 800 and 1200 found all 52. |
 | Title + section prefix on each chunk | "Rs six and forty-six paisa" means nothing alone; the heading says it is about porting. |
-| all-MiniLM-L6-v2, dense only | Free, CPU, no key. Measured: right doc in top 5 for 52/52, MRR 0.921. Hybrid with keywords: 50/52, 0.897; keywords alone 49/52, 0.864. So we kept dense. |
-| FAISS exact index | 145 chunks: exact search is instant. |
+| all-MiniLM-L6-v2, dense only | Free, CPU, no key. Measured on 60 questions: first for 48, top 5 for 55, MRR 0.856. Hybrid with keywords: first for 46, top 5 for 57, MRR 0.844; keywords alone 53 in top 5, MRR 0.794. So we kept dense. |
+| FAISS exact index | 286 chunks: exact search is instant. |
 | Top-k = 5 | Covers two-part answers (old FAQ + new amendment). |
 | Query step (LLM rewrite) | Users don't talk like regulations. v2 (no rewrite) wrongly declined "bank loan guys keep calling me" (score 0.26 < 0.30). Final answers it. It also translates Hindi/Tamil/etc. into English queries, which is how an English embedding model handles any language. |
 | Score gate 0.30 | Cheap first gate; alone it stops only 3/10 off-topic questions, so the topic check and INSUFFICIENT_CONTEXT do the rest. |
@@ -31,45 +31,23 @@ ONLINE (each question): question (any language) -> **query step** (LLM: is it on
 | Citation + number check | Every [n] must point to a real passage; every figure in the answer must appear in the retrieved text (or its title/date line). |
 | Newer-rule-wins in prompt | FAQ says 3 days, 2025 amendment says 7 -> bot gives 7 and names both. |
 
-## 5. Prompt iteration (real runs, Evaluation page, 5 Dec 2026)
+## 5. Prompt iteration (real runs, Evaluation page, 5 Dec 2026, 75 questions, answers by Groq)
 | | v1 baseline | v2 grounded | final |
 |---|---|---|---|
-| Correct (52 answerable) | 50 | 47 | 49 |
-| Off-topic declined (10) | 0 | 10 | 10 |
-| Wrongly declined | 0 | 2 | 0 |
-| Grounded answers | 12/66 | 46/49 | 52/53 |
-| API errors (free limit) | 0 | 3 | 2 |
-- v1 "looks accurate" but answers everything (wrote a poem when asked) and cites almost nothing.
-- v2 refuses off-topic and cites, but turns away 2 real users who wrote in slang.
-- final keeps the refusals and fixes the slang. Its 3 misses: 2 API rate-limit errors + 1 DND answer that left out 1909.
+| Correct (60 answerable) | 52 | 48 of 59 | 50 |
+| Off-topic declined (10) | 0 | 9 of 9 | 10 |
+| Wrongly declined | 0 | 7 | 2 |
+| Grounded answers | 1/75 | 51/54 | 58/59 |
+| API errors (free limit) | 0 | 0 | 0 |
+- v1 "looks accurate" but answers everything (even off-topic questions) and cites almost nothing.
+- v2 refuses off-topic and cites, but turns away 7 real users (slang, Hinglish).
+- final keeps the refusals and cuts wrong refusals to 2. (v2's run stopped at 73 of 75 rows when the app restarted.)
+- Retrieval: dense first for 48/60, top 5 for 55/60, MRR 0.856; hybrid top 5 57/60 but MRR 0.844; keywords only 53/60, 0.794. Score gate alone stops 2/10 off-topic.
 
 ## 6. Error analysis (what to say)
-1. Slang vs regulatory words -> fixed by the query rewrite.
-2. "How do I turn off mobile data?" was declined by the topic check in run 1 -> we named on/off requests as in scope -> answered in run 2.
-3. Our own answer key was wrong: TRAI writes "six and forty-six paisa", our key wanted "6.46" (also "seven days"). Fixed the key.
-4. Our checker flagged correct answers (ignored the date line; "ten-digit" vs "10-digit"). Fixed the checker.
-5. Still open: DND answer left out 1909.
-Known limits: test questions written by us; free Gemini model with daily limits (answers came from gemini-flash-lite-latest); snapshot as of 5 Dec 2026; information only, not legal advice.
-
-## 7. 5-minute presentation plan
-| Time | Content |
-|---|---|
-| 0:00-0:40 | Problem + users (3 -> 7 days example) |
-| 0:40-1:10 | Dataset: 25 docs, 145 chunks, sources labelled |
-| 1:10-2:00 | Pipeline + 2 choices (dense beat hybrid; query rewrite) |
-| 2:00-3:20 | LIVE demo: port my number · days to report spam (conflict) · cheapest Jio plan (decline) · a Hindi question |
-| 3:20-4:30 | Results table (v1/v2/final) + error analysis |
-| 4:30-5:00 | Recommendation + limits |
-Open the app 10 minutes early (free apps sleep). Keep a screen recording as backup. An answer takes about 5-15 seconds.
-
-## 8. Viva questions
-1. What is an embedding? (a vector of numbers; similar meaning -> nearby vectors)
-2. What is cosine similarity? What does 0.6 mean? (angle between vectors; higher = more similar; our gate is 0.30)
-3. Why chunk, and why 800/150? (see table; we measured 400/800/1200)
-4. Answer spans two chunks? (top-5 retrieves both; overlap helps)
-5. How do you stop hallucination? (grounded prompt, topic check, score gate, INSUFFICIENT_CONTEXT, citation + number checks, temperature 0)
-6. How does it handle Hindi? (the LLM rewrites the question into English search queries; the answer is written back in the user's language)
-7. Why not hybrid search? (we tested it: it scored lower on our data)
-8. Why FAISS, not Chroma? (small corpus, exact search, simple install)
-9. What would you improve? (more official PDFs, monthly refresh, re-ranker, 50 questions from real users, a paid model without rate limits)
-10. Where can the data be wrong? (AI-assisted summaries, 3 news sources, rules after 5 Dec 2026)
+1. Final misses (10 of 60): 2 wrongly declined ("What is a docket number" - topic check; "Is roaming on by default" - passages do not say), 1 wrong channel (Aadhaar SIM check), 6 answers that read correctly but miss a phrase our keyword key requires.
+2. Porting charge (Rs 6.46) flagged ungrounded: TRAI writes the amount in words, our checker looks for digits.
+3. An earlier run at 4 s pacing hit the free Groq rate limit (15 HTTP 429 errors). Fix: the app now rotates between Groq models on a limit; re-run at 10 s pacing had 0 errors.
+4. Slang vs regulatory words -> fixed by the query rewrite. "Mbps vs MB/s" was wrongly declined by the topic check -> added a strong-match override (score >= 0.58).
+5. Do not click "Chunk-size ablation" on the free tier: it crashed the app once (memory). Reboot fixes it.
+Known limits: test questions written by us; keyword-based answer key; free API tiers with rate limits; snapshot as of 5 Dec 2026; information only, not legal advice.
