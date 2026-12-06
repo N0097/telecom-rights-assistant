@@ -134,29 +134,56 @@ def mode_comparison(pipe, tests, k):
 
 
 # ----------------------------------------------------------------------------- ablation
-def ablate(tests, embedder=None, verbose=True):
+def _encode_light(embedder, texts, cache, batch=8):
+    """Embed in small batches and reuse vectors already computed, so memory stays low on the free tier."""
+    import gc
+    import numpy as np
+    todo = [t for t in dict.fromkeys(texts) if t not in cache]
+    if getattr(embedder, "vec", None) is not None:           # TF-IDF fallback is cheap and needs fit()
+        return embedder.encode(texts)
+    for i in range(0, len(todo), batch):
+        part = todo[i:i + batch]
+        for t, v in zip(part, embedder.encode(part)):
+            cache[t] = v
+    gc.collect()
+    return np.array([cache[t] for t in texts], dtype="float32")
+
+
+def ablate(tests, embedder=None, verbose=True, progress=None):
+    import gc
+    from rag.vectorstore import VectorStore
     embedder = embedder or get_embedder()
     ins = [t for t in tests if t["category"] in ("in_scope", "conflict", "paraphrase")]
-    print(f"\nAblation on {len(ins)} in-scope questions | embedder: {embedder.name}\n")
-    print(f"{'chunk':>6} {'overlap':>8} {'chunks':>7} | " + " ".join(f"hit@{k}".rjust(7) for k in (1, 2, 4, 6)) + "  MRR@6")
-    out = []
-    for size in (400, 800, 1200):
-        for ov in (0, 150):
-            chunks = build_chunks(size, ov)
-            store = build_store(chunks, embedder)
-            res = {k: 0 for k in (1, 2, 4, 6)}
-            mrr = 0
-            for t in ins:
-                hits = store.search(embedder.encode([t["question"]])[0], 6)
-                r = first_rank(hits, t["expected_docs"])
-                if r:
-                    mrr += 1 / r
-                    for k in res:
-                        res[k] += r <= k
-            line = f"{size:>6} {ov:>8} {len(chunks):>7} | " + " ".join(pct(res[k], len(ins)).rjust(7) for k in (1, 2, 4, 6)) + f"  {mrr / len(ins):.3f}"
-            if verbose:
-                print(line)
-            out.append({"chunk_size": size, "overlap": ov, "chunks": len(chunks), **{f"hit@{k}": pct(res[k], len(ins)) for k in (1, 2, 4, 6)}, "MRR@6": round(mrr / len(ins), 3), "_line": line})
+    if verbose:
+        print(f"\nAblation on {len(ins)} in-scope questions | embedder: {embedder.name}\n")
+        print(f"{'chunk':>6} {'overlap':>8} {'chunks':>7} | " + " ".join(f"hit@{k}".rjust(7) for k in (1, 2, 4, 6)) + "  MRR@6")
+    out, cache = [], {}
+    qvecs = embedder.encode([t["question"] for t in ins]) if getattr(embedder, "vec", None) is None else None
+    combos = [(s, o) for s in (400, 800, 1200) for o in (0, 150)]
+    for n, (size, ov) in enumerate(combos, 1):
+        if progress:
+            progress(n, len(combos), f"chunk {size} / overlap {ov}")
+        chunks = build_chunks(size, ov)
+        texts = [c["embed_text"] for c in chunks]
+        if getattr(embedder, "vec", None) is not None:
+            embedder.fit(texts)
+        store = VectorStore(_encode_light(embedder, texts, cache), chunks)
+        res = {k: 0 for k in (1, 2, 4, 6)}
+        mrr = 0
+        for i, t in enumerate(ins):
+            qv = qvecs[i] if qvecs is not None else embedder.encode([t["question"]])[0]
+            hits = store.search(qv, 6)
+            r = first_rank(hits, t["expected_docs"])
+            if r:
+                mrr += 1 / r
+                for k in res:
+                    res[k] += r <= k
+        line = f"{size:>6} {ov:>8} {len(chunks):>7} | " + " ".join(pct(res[k], len(ins)).rjust(7) for k in (1, 2, 4, 6)) + f"  {mrr / len(ins):.3f}"
+        if verbose:
+            print(line)
+        out.append({"chunk_size": size, "overlap": ov, "chunks": len(chunks), **{f"hit@{k}": pct(res[k], len(ins)) for k in (1, 2, 4, 6)}, "MRR@6": round(mrr / len(ins), 3), "_line": line})
+        del store, chunks, texts
+        gc.collect()
     return out
 
 
