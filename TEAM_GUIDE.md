@@ -49,5 +49,5 @@ ONLINE (each question): question (any language) -> **query step** (LLM: is it on
 2. Porting charge (Rs 6.46) flagged ungrounded: TRAI writes the amount in words, our checker looks for digits.
 3. An earlier run at 4 s pacing hit the free Groq rate limit (15 HTTP 429 errors). Fix: the app now rotates between Groq models on a limit; re-run at 10 s pacing had 0 errors.
 4. Slang vs regulatory words -> fixed by the query rewrite. "Mbps vs MB/s" was wrongly declined by the topic check -> added a strong-match override (score >= 0.58).
-5. Do not click "Chunk-size ablation" on the free tier: it crashed the app once (memory). Reboot fixes it.
+5. "Chunk-size ablation" is safe to click now (it runs in the background and takes about 15 seconds).
 Known limits: test questions written by us; keyword-based answer key; free API tiers with rate limits; snapshot as of 5 Dec 2026; information only, not legal advice.
