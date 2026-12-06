@@ -372,6 +372,51 @@ def eval_jobs():
     return {}
 
 
+@st.cache_resource
+def ablation_job():
+    return {}
+
+
+def start_ablation_job(tests):
+    """Runs in the background in small batches, so the page and the free-tier server stay responsive."""
+    import threading
+    from eval import run_eval as ev
+    job = ablation_job()
+    if job and not job.get("done"):
+        return
+    job.clear()
+    job.update({"rows": None, "done": False, "error": None, "line": "Starting…", "started": time.time()})
+    emb = None if pipe.meta["embedder_kind"] == "tfidf" else pipe.embedder
+
+    def work():
+        try:
+            job["rows"] = ev.ablate(tests, embedder=emb, verbose=False,
+                                    progress=lambda i, n, line: job.__setitem__("line", f"{i}/{n} · {line}"))
+        except Exception as e:
+            job["error"] = f"{type(e).__name__}: {e}"
+        finally:
+            job["done"] = True
+            job["secs"] = int(time.time() - job["started"])
+
+    threading.Thread(target=work, daemon=True).start()
+
+
+@st.fragment(run_every=3)
+def show_ablation():
+    job = ablation_job()
+    if not job:
+        return
+    st.subheader("Chunk-size ablation")
+    if job.get("error"):
+        st.error(f"The ablation stopped: {job['error']}")
+    elif not job["done"]:
+        st.info(f"Running… {job['line']} (keeps going if you leave this page)")
+    else:
+        st.dataframe(pd.DataFrame(job["rows"]).drop(columns=["_line"]), hide_index=True)
+        st.caption(f"Finished in {job.get('secs')} s. Same 60 answerable questions for every row; "
+                   "hit@k = the right document is in the top k chunks.")
+
+
 def start_eval_job(cfg, tests, pace):
     import copy
     import threading
@@ -448,8 +493,7 @@ def eval_page():
             st.session_state.ev_ret = (rows, ev.retrieval_summary(rows, pipe.min_score), ev.best_threshold(rows),
                                        ev.mode_comparison(pipe, tests, k))
     if c2.button("2 · Chunk-size ablation (about 1 min)"):
-        with st.spinner("Re-chunking and re-embedding at 400 / 800 / 1200 characters…"):
-            st.session_state.ev_abl = ev.ablate(tests, embedder=None if pipe.meta["embedder_kind"] == "tfidf" else pipe.embedder, verbose=False)
+        start_ablation_job(tests)
     cfg = c3.selectbox("Full-pipeline configuration", ["final", "v2", "v1"],
                        format_func={"final": "Final: final prompt + all gates", "v2": "Iteration 2: v2 prompt + score gate", "v1": "Baseline: v1 prompt, no gates"}.get)
     pace = c3.slider("Seconds between questions (free API pacing)", 0, 10, 4)
@@ -472,9 +516,7 @@ def eval_page():
         df = pd.DataFrame(rows)[["id", "category", "question", "rank", "top_score", "top_doc", "top_section"]]
         st.dataframe(df, hide_index=True)
         st.download_button("Download retrieval results (CSV)", df.to_csv(index=False), "retrieval_results.csv")
-    if "ev_abl" in st.session_state:
-        st.subheader("Chunk-size ablation")
-        st.dataframe(pd.DataFrame(st.session_state.ev_abl).drop(columns=["_line"]), hide_index=True)
+    show_ablation()
     show_eval_jobs()
 
 if page.startswith("💬"):
